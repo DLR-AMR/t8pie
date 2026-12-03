@@ -42,9 +42,13 @@
  *                                  the circle, with the circle's boundary replaced by chords
  *                                  (error O(h^2), always below pi). The VTK field Elements_in_circle then
  *                                  holds this fraction instead of 0 or 1.
- * \return                          The approximation of pi.
+ * \param [in] use_richardson       If true, also compute the approximation at \a level - 1 and return the
+ *                                  Richardson extrapolation (4 A(level) - A(level - 1)) / 3. This cancels the
+ *                                  h^2 term of the error. Requires \a use_fractional_area and \a level >= 1,
+ *                                  otherwise the function aborts.
+ * \return                          The approximation of pi, extrapolated if \a use_richardson is true.
  */
 double
-t8_approximate_Pi_by_embedding (const int level, const int use_fractional_area);
+t8_approximate_Pi_by_embedding (const int level, const int use_fractional_area, const int use_richardson);
 
 #endif /* T8PIE_COMPUTE_PI_HXX */

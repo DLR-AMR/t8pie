@@ -307,8 +307,12 @@ t8_approximate_Pi_compute_embedded (t8_forest_t forest, const int use_fractional
 }
 
 double
-t8_approximate_Pi_by_embedding (const int level, const int use_fractional_area)
+t8_approximate_Pi_by_embedding (const int level, const int use_fractional_area, const int use_richardson)
 {
+  // Richardson extrapolation with factor 4 assumes an error of order h^2, which only the fractional method has.
+  SC_CHECK_ABORT (!use_richardson || use_fractional_area, "Richardson extrapolation requires fractional areas.");
+  SC_CHECK_ABORT (!use_richardson || level >= 1, "Richardson extrapolation requires a level of at least 1.");
+
   /* Build a unit square cmesh */
   const bool cmesh_bcast = false;
   const bool cmesh_periodic = false;
@@ -324,12 +328,35 @@ t8_approximate_Pi_by_embedding (const int level, const int use_fractional_area)
   const t8_scheme *default_scheme = t8_scheme_new_default ();
   const bool forest_do_ghost = false;
 
-  t8_global_productionf ("Approximating Pi with parameters:\nLevel\t%i\nX\t%f\nShape\t%s\nFractional\t%i\n", level,
-                         x_minmax, shape_string, use_fractional_area);
+  t8_global_productionf (
+    "Approximating Pi with parameters:\nLevel\t%i\nX\t%f\nShape\t%s\nFractional\t%i\nRichardson\t%i\n", level, x_minmax,
+    shape_string, use_fractional_area, use_richardson);
   t8_forest_t forest = t8_forest_new_uniform (square_domain, default_scheme, uniform_level, forest_do_ghost, comm);
 
   const bool adapt_recursive = true;  // Note: this might break load-balancing in parallel when
                                       //       starting with a low uniform_level.
+  /* For Richardson extrapolation we need the approximation at level - 1 as well.
+   * We adapt up to level - 1 first, compute the approximation there and then refine
+   * this forest by one more level. This gives the same forest as adapting directly up to
+   * level, since the refinement criterion does not depend on the maximum level. */
+  double Pi_approx_coarse = 0;
+  const int coarse_level = level - 1;
+  if (use_richardson) {
+    t8_forest_t forest_coarse = t8_forest_new_adapt (forest, t8_compute_pi_adapt_circle, adapt_recursive,
+                                                     forest_do_ghost, (void *) &coarse_level);
+    // compute_embedded needs output arrays. We do not write VTK for the coarse forest and discard them.
+    const t8_locidx_t local_elements_coarse = t8_forest_get_local_num_leaf_elements (forest_coarse);
+    double *inner_circle_indicator_coarse = T8_ALLOC (double, local_elements_coarse);
+    double *pi_on_each_element_coarse = T8_ALLOC (double, local_elements_coarse);
+    Pi_approx_coarse = t8_approximate_Pi_compute_embedded (forest_coarse, use_fractional_area,
+                                                           inner_circle_indicator_coarse, pi_on_each_element_coarse);
+    T8_FREE (inner_circle_indicator_coarse);
+    T8_FREE (pi_on_each_element_coarse);
+    t8_global_productionf ("Pi at level %i:\t%.20f\n", coarse_level, Pi_approx_coarse);
+    t8_global_productionf ("Error = %g\n", fabs (Pi_approx_coarse - M_PI));
+    // Continue adapting from the coarse forest. t8_forest_new_adapt takes ownership of it.
+    forest = forest_coarse;
+  }
   t8_forest_t forest_adapt
     = t8_forest_new_adapt (forest, t8_compute_pi_adapt_circle, adapt_recursive, forest_do_ghost, (void *) &level);
 
@@ -350,6 +377,15 @@ t8_approximate_Pi_by_embedding (const int level, const int use_fractional_area)
   t8_global_productionf ("Pi is approximately:\t%.20f\n", Pi_approx);
   const double error = fabs (Pi_approx - M_PI);
   t8_global_productionf ("Error = %g\n", error);
+  double Pi_result = Pi_approx;
+  if (use_richardson) {
+    /* The error of the fractional method is A(h) = pi - C h^2 + higher order terms.
+     * One level more halves h, so the error of A(h/2) is about a quarter of that of A(h).
+     * Combining both cancels the h^2 term: pi = (4 A(h/2) - A(h)) / 3 + higher order terms. */
+    Pi_result = (4 * Pi_approx - Pi_approx_coarse) / 3;
+    t8_global_productionf ("Richardson extrapolation of levels %i and %i:\t%.20f\n", coarse_level, level, Pi_result);
+    t8_global_productionf ("Error = %g\n", fabs (Pi_result - M_PI));
+  }
   char outfile[1024];
   snprintf (outfile, 1024, "t8_compute_Pi__%s_x_%f_level_%i%s", shape_string, x_minmax, level,
             use_fractional_area ? "_fractional" : "");
@@ -365,5 +401,5 @@ t8_approximate_Pi_by_embedding (const int level, const int use_fractional_area)
   T8_FREE (vtk_data[0].data);
   T8_FREE (vtk_data[1].data);
   t8_forest_unref (&forest_adapt);
-  return Pi_approx;
+  return Pi_result;
 }

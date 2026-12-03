@@ -37,6 +37,7 @@ main (int argc, char **argv)
   int level;
   int helpme;
   int use_fractional_area;
+  int use_richardson;
 
   /* brief help message */
   snprintf (usage, BUFSIZ,
@@ -72,14 +73,21 @@ main (int argc, char **argv)
     "The adaptive refinement level of the mesh. Larger values lead to better approximations of Pi. Default: 4");
   sc_options_add_switch (opt, 'f', "fractional", &use_fractional_area,
                          "Count the part of each element inside the circle instead of deciding by the midpoint.");
+  sc_options_add_switch (opt, 'r', "richardson", &use_richardson,
+                         "Richardson extrapolation of the results at level - 1 and level. Requires --fractional.");
   const int parsed = sc_options_parse (t8_get_package_id (), SC_LP_ERROR, opt, argc, argv);
   if (helpme) {
     /* display help message and usage */
     t8_global_productionf ("%s\n", help);
     sc_options_print_usage (t8_get_package_id (), SC_LP_ERROR, opt, NULL);
   }
+  else if (parsed >= 0 && (!use_richardson || (use_fractional_area && level >= 1))) {
+    t8_approximate_Pi_by_embedding (level, use_fractional_area, use_richardson);
+  }
   else if (parsed >= 0) {
-    t8_approximate_Pi_by_embedding (level, use_fractional_area);
+    /* Only reached for an invalid use of --richardson */
+    t8_global_productionf ("\n\t ERROR: --richardson requires --fractional and a level of at least 1.\n\n");
+    sc_options_print_usage (t8_get_package_id (), SC_LP_ERROR, opt, NULL);
   }
   else {
     /* wrong usage */

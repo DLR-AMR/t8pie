@@ -44,7 +44,7 @@ TEST_P (t8pie_gtest_compute_pi, error_is_small)
 {
   const int level = GetParam ().first;
   const double max_error = GetParam ().second;
-  const double pi_approximation = t8_approximate_Pi_by_embedding (level, 0);
+  const double pi_approximation = t8_approximate_Pi_by_embedding (level, 0, 0);
   EXPECT_LT (std::fabs (pi_approximation - M_PI), max_error) << "pi approximation: " << pi_approximation;
 }
 
@@ -66,8 +66,8 @@ TEST_P (t8pie_gtest_compute_pi_fractional, second_order_convergence_from_below)
 {
   const int level = GetParam ();
   const int use_fractional_area = 1;
-  const double pi_coarse = t8_approximate_Pi_by_embedding (level, use_fractional_area);
-  const double pi_fine = t8_approximate_Pi_by_embedding (level + 1, use_fractional_area);
+  const double pi_coarse = t8_approximate_Pi_by_embedding (level, use_fractional_area, 0);
+  const double pi_fine = t8_approximate_Pi_by_embedding (level + 1, use_fractional_area, 0);
   EXPECT_LT (pi_coarse, M_PI);
   EXPECT_LT (pi_fine, M_PI);
 
@@ -80,3 +80,32 @@ TEST_P (t8pie_gtest_compute_pi_fractional, second_order_convergence_from_below)
 
 INSTANTIATE_TEST_SUITE_P (t8pie_gtest_compute_pi_fractional_levels, t8pie_gtest_compute_pi_fractional,
                           testing::Values (7, 9));
+
+/** Fixture for the pi approximation with Richardson extrapolation, parameterized by the refinement level. */
+struct t8pie_gtest_compute_pi_richardson: public testing::TestWithParam<int>
+{
+};
+
+/* The Richardson extrapolation must combine the fractional approximations at level - 1 and level,
+ * and it must be considerably more accurate than the approximation at level.
+ * Observed with t8code v4.0.0 for levels 7 to 16: the extrapolation is 22 to 2000 times more accurate. */
+TEST_P (t8pie_gtest_compute_pi_richardson, extrapolates_and_improves)
+{
+  const int level = GetParam ();
+  const int use_fractional_area = 1;
+  const double pi_coarse = t8_approximate_Pi_by_embedding (level - 1, use_fractional_area, 0);
+  const double pi_fine = t8_approximate_Pi_by_embedding (level, use_fractional_area, 0);
+  const double pi_richardson = t8_approximate_Pi_by_embedding (level, use_fractional_area, 1);
+
+  // The forests are equal, so only the rounding of the extrapolation formula may differ.
+  const double expected_richardson = (4 * pi_fine - pi_coarse) / 3;
+  const double rounding_tolerance = 1e-14;
+  EXPECT_NEAR (pi_richardson, expected_richardson, rounding_tolerance);
+
+  const double min_improvement = 10;
+  EXPECT_LT (std::fabs (pi_richardson - M_PI) * min_improvement, M_PI - pi_fine)
+    << "errors without and with extrapolation: " << M_PI - pi_fine << ", " << pi_richardson - M_PI;
+}
+
+INSTANTIATE_TEST_SUITE_P (t8pie_gtest_compute_pi_richardson_levels, t8pie_gtest_compute_pi_richardson,
+                          testing::Values (8, 10));

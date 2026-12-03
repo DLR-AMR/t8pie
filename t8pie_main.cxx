@@ -71,27 +71,34 @@ main (int argc, char **argv)
   sc_options_add_int (
     opt, 'l', "level", &level, 4,
     "The adaptive refinement level of the mesh. Larger values lead to better approximations of Pi. Default: 4");
-  sc_options_add_switch (opt, 'f', "fractional", &use_fractional_area,
-                         "Count the part of each element inside the circle instead of deciding by the midpoint.");
-  sc_options_add_switch (opt, 'r', "richardson", &use_richardson,
-                         "Richardson extrapolation of the results at level - 1 and level. Requires --fractional.");
+  // Fractional areas and Richardson extrapolation give the best results, so both are on by default.
+  sc_options_add_bool (opt, 'f', "fractional", &use_fractional_area, 1,
+                       "Count the part of each element inside the circle instead of deciding by the midpoint. "
+                       "Default: on. Turn off with -f0 or --fractional=0.");
+  sc_options_add_bool (opt, 'r', "richardson", &use_richardson, 1,
+                       "Richardson extrapolation of the results at level - 1 and level. Needs --fractional and "
+                       "level >= 1. Default: on. Turn off with -r0 or --richardson=0.");
   const int parsed = sc_options_parse (t8_get_package_id (), SC_LP_ERROR, opt, argc, argv);
   if (helpme) {
     /* display help message and usage */
     t8_global_productionf ("%s\n", help);
     sc_options_print_usage (t8_get_package_id (), SC_LP_ERROR, opt, NULL);
   }
-  else if (parsed >= 0 && (!use_richardson || (use_fractional_area && level >= 1))) {
+  else if (parsed == argc) {
+    /* All arguments were parsed as options.
+     * Richardson extrapolation is on by default but only possible with fractional areas and level >= 1.
+     * Otherwise we turn it off instead of failing, so that e.g. -f0 or -l 0 work without -r0. */
+    if (use_richardson && (!use_fractional_area || level < 1)) {
+      t8_global_productionf ("Note: Richardson extrapolation needs --fractional and a level of at least 1. "
+                             "Turning it off.\n");
+      use_richardson = 0;
+    }
     t8_approximate_Pi_by_embedding (level, use_fractional_area, use_richardson);
   }
-  else if (parsed >= 0) {
-    /* Only reached for an invalid use of --richardson */
-    t8_global_productionf ("\n\t ERROR: --richardson requires --fractional and a level of at least 1.\n\n");
-    sc_options_print_usage (t8_get_package_id (), SC_LP_ERROR, opt, NULL);
-  }
   else {
-    /* wrong usage */
-    t8_global_productionf ("\n\t ERROR: Wrong usage.\n\n");
+    /* wrong usage, or leftover arguments such as the 0 in "-f 0" */
+    t8_global_productionf ("\n\t ERROR: Wrong usage.\n"
+                           "\t To turn off an option, write its value without a space: -f0, --fractional=0.\n\n");
     sc_options_print_usage (t8_get_package_id (), SC_LP_ERROR, opt, NULL);
   }
 

@@ -11,8 +11,8 @@
 How do you compute π with a mesh? Take a square, put the unit circle inside, and add up
 the area of everything inside the circle — its area is exactly π · 1² = π.
 The trick is to be accurate only where it matters: at the circle's boundary.
-t8pie refines a triangle mesh **adaptively** along the circle. It reaches six correct digits
-with fewer than 400,000 triangles; a uniform mesh of the same resolution would need about 134 million.
+t8pie refines a triangle mesh **adaptively** along the circle. With its default method it gets
+nine correct digits from fewer than 200,000 triangles; a uniform mesh of the same resolution would need about 34 million.
 
 t8pie is a small standalone project in the t8code family. It shows how to use t8code
 as an external library — fetched and built automatically by CMake — for a complete,
@@ -25,38 +25,48 @@ elements in parallel, reduce the result with MPI, and write VTK output.
 2. **Adapt.** Every triangle whose midpoint is closer to the circle than its own diameter is
    refined. This is repeated recursively up to a maximum `--level`, so only a thin band of
    elements around the circle gets fine.
-3. **Sum up.** Each process adds up the areas of its triangles whose midpoint lies inside the
-   circle. An `MPI_Allreduce` gives the global area — the approximation of π.
-4. **Visualize.** For levels below 15 the mesh is written to VTK, with a field
-   `Elements_in_circle` that marks the counted triangles.
+3. **Sum up.** Each process adds up, for each triangle, the part of its area that lies inside
+   the circle (*fractional area*). For the triangles that the circle cuts, the arc is replaced by
+   the chord between the two points where the circle crosses the triangle's edges.
+   An `MPI_Allreduce` gives the global area — the approximation of π.
+4. **Extrapolate.** The chords make the error shrink by a factor of 4 per level (order 2).
+   So t8pie computes the area once at `--level − 1`, refines this mesh by one more level and
+   computes it again. The *Richardson extrapolation* (4 · A<sub>level</sub> − A<sub>level−1</sub>) / 3
+   cancels the leading error term.
+5. **Visualize.** For levels below 15 the mesh is written to VTK, with a field
+   `Elements_in_circle` that holds the fraction of each triangle inside the circle.
+
+The original, simpler method counts a triangle fully if its midpoint is inside the circle, and
+not at all otherwise. It is available with `--fractional=0` and is shown in the pictures.
 
 <p align="center">
   <img src="doc/images/compute_pi.jpg" width="900" alt="Left: the adapted mesh at level 13 with 393380 triangles, refined along the red unit circle; the approximation is 3.1415931. Right: a zoom onto the circle's boundary, where the triangles counted as inside are colored green.">
   <br>
-  <sub>Level 13: 393,380 triangles give π ≈ 3.1415931. Right: zoom onto the boundary — the triangles counted as inside are green.</sub>
+  <sub>Midpoint method, level 13: 393,380 triangles give π ≈ 3.1415931. Right: zoom onto the boundary — the triangles counted as inside are green.</sub>
 </p>
 
 ## Results
 
-The error drops roughly like 1/N in the number of triangles N. It does not drop at every
-single level, since triangles that are wrongly counted inside and outside the circle
-partly cancel.
-
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="doc/images/convergence_dark.png">
-    <img src="doc/images/convergence_light.png" width="720" alt="Log-log plot of the approximation error against the number of triangles. The error falls from 0.86 with 2 triangles to 7.9e-8 with 3.2 million triangles, roughly along a 1/N reference line.">
+    <img src="doc/images/convergence_light.png" width="720" alt="Log-log plot of the approximation error against the number of triangles for three methods. Midpoint: the error falls irregularly to 7.9e-8 at 3.2 million triangles. Fractional: the error falls steadily to 2.3e-10. Fractional plus Richardson: the error falls fastest, to 3.1e-13.">
   </picture>
 </p>
 
-| Level | Triangles | Approximation of π | Error |
-|------:|----------:|:-------------------|------:|
-| 0 | 2 | 4.0000000 | 8.6 · 10⁻¹ |
-| 4 | 362 | 3.1406250 | 9.7 · 10⁻⁴ |
-| 8 | 10,772 | 3.1417847 | 1.9 · 10⁻⁴ |
-| 12 | 194,444 | 3.1416001 | 7.5 · 10⁻⁶ |
-| 13 | 393,380 | 3.1415931 | 4.5 · 10⁻⁷ |
-| 16 | 3,202,244 | 3.1415927 | 7.9 · 10⁻⁸ |
+| Level | Triangles | Error, midpoint | Error, fractional | Error, fractional + Richardson (default) |
+|------:|----------:|------:|------:|------:|
+| 4 | 362 | 9.7 · 10⁻⁴ | 4.8 · 10⁻³ | 9.5 · 10⁻⁵ |
+| 8 | 10,772 | 1.9 · 10⁻⁴ | 1.6 · 10⁻⁵ | 2.0 · 10⁻⁷ |
+| 12 | 194,444 | 7.5 · 10⁻⁶ | 6.0 · 10⁻⁸ | 8.5 · 10⁻¹⁰ |
+| 16 | 3,202,244 | 7.9 · 10⁻⁸ | 2.3 · 10⁻¹⁰ | 3.1 · 10⁻¹³ |
+
+- **Midpoint:** the error drops roughly like 1/N in the number of triangles N, but not at every
+  level, since triangles wrongly counted inside and outside the circle partly cancel.
+- **Fractional:** the error drops steadily like 1/N², by a factor of 4 per level, and the result
+  is always slightly below π.
+- **Fractional + Richardson:** typically another 2–3 orders of magnitude. The gain varies from
+  level to level, since the cut positions of the circle in the mesh change irregularly.
 
 The results do not depend on the number of MPI processes.
 
@@ -77,15 +87,31 @@ mpirun -np 4 ./t8pie_compute_pi --level 12
 Level	12
 X	1.000000
 Shape	Triangle
+Fractional	1
+Richardson	1
 [t8] Constructed uniform forest with 2 global elements.
 [t8] Into t8_forest_adapt from 2 total elements
+[t8] Done t8_forest_adapt with 95732 total elements
+[t8] Pi at level 11:	3.14159241019350643498
+[t8] Error = 2.43396e-07
+[t8] Into t8_forest_adapt from 95732 total elements
 [t8] Done t8_forest_adapt with 194444 total elements
-[t8] Pi is approximately:	3.14160013198852539062
-[t8] Error = 7.4784e-06
+[t8] Pi is approximately:	3.14159259337785989885
+[t8] Error = 6.02119e-08
+[t8] Richardson extrapolation of levels 11 and 12:	3.14159265443931090545
+[t8] Error = 8.49518e-10
 ```
 
-Open the written `t8_compute_Pi__Triangle_x_1p000000_level_12.pvtu` in [ParaView](https://www.paraview.org/)
-and color by `Elements_in_circle` to reproduce the pictures above.
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `-l`, `--level` | `4` | Maximum refinement level. |
+| `-f`, `--fractional` | on | Count the part of each triangle inside the circle. `-f0` uses the midpoint method. |
+| `-r`, `--richardson` | on | Richardson extrapolation of levels `level − 1` and `level`. `-r0` turns it off. Needs `--fractional` and level ≥ 1, otherwise it is turned off with a note. |
+
+Write the values without a space (`-f0`, `--fractional=0`).
+
+Open the written `t8_compute_Pi__Triangle_x_1p000000_level_12_fractional.pvtu` in [ParaView](https://www.paraview.org/)
+and color by `Elements_in_circle`. Run with `--fractional=0` to reproduce the pictures above.
 `./t8pie_compute_pi --help` lists all options.
 
 Run the tests with:
@@ -121,7 +147,7 @@ The π code (`src/t8pie_compute_pi.cxx`, `t8pie_main.cxx`) comes from the t8code
 [DLR-AMR/t8code#1800](https://github.com/DLR-AMR/t8code/pull/1800) and was adapted to t8code v4.
 The animation and the screenshot were made for Pi Approximation Day 2025 (July 22nd).
 The full-resolution video, the ParaView state and the VTK files are in
-[DLR-AMR/t8data#6](https://github.com/DLR-AMR/t8data/pull/6). The convergence plot was generated with t8pie.
+[DLR-AMR/t8data#6](https://github.com/DLR-AMR/t8data/pull/6). The convergence plot was generated with t8pie runs for levels 0 to 16.
 
 ## Contributing
 

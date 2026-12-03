@@ -24,10 +24,13 @@ project that uses [t8code](https://github.com/DLR-AMR/t8code) as an external lib
   level (order 2), and the result is always below π.
 - **Richardson extrapolation** (`-r`, `--richardson`): the area is computed at `level − 1` and
   `level` on the same mesh and extrapolated with (4 · A<sub>level</sub> − A<sub>level−1</sub>) / 3.
+- With fractional areas, only the triangles that the circle cuts are refined, level by level.
+  `t8_forest_iterate_replace` carries over which triangles are cut, so this is computed only for
+  new triangles. This needs about 2.4 times fewer triangles than the band refined by the midpoint method.
 - Fractional areas and Richardson extrapolation are on by default. `-f0` selects the original
   midpoint method, `-r0` turns off the extrapolation.
-- Results at level 12 (194,444 triangles): error 7.5 · 10⁻⁶ (midpoint),
-  6.0 · 10⁻⁸ (fractional), 8.5 · 10⁻¹⁰ (fractional + Richardson).
+- Results at level 12: error 7.5 · 10⁻⁶ (midpoint, 194,444 triangles),
+  6.0 · 10⁻⁸ (fractional, 83,630 triangles), 8.5 · 10⁻¹⁰ (fractional + Richardson).
 - The public function is `t8pie_approximate_pi_by_embedding (level, use_fractional_area, use_richardson)`.
 
 ### Tests and documentation

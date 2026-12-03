@@ -16,7 +16,7 @@ How do you compute π with a mesh? Take a square, put the unit circle inside, an
 the area of everything inside the circle — its area is exactly π · 1² = π.
 The trick is to be accurate only where it matters: at the circle's boundary.
 t8pie refines a triangle mesh **adaptively** along the circle. With its default method it gets
-nine correct digits from fewer than 200,000 triangles; a uniform mesh of the same resolution would need about 34 million.
+nine correct digits from fewer than 100,000 triangles; a uniform mesh of the same resolution would need about 34 million.
 
 t8pie is a small standalone project in the t8code family. It shows how to use t8code
 as an external library — fetched and built automatically by CMake — for a complete,
@@ -26,9 +26,10 @@ elements in parallel, reduce the result with MPI, and write VTK output.
 ## How it works
 
 1. **Coarse mesh.** The square [-1,1]² is covered by two triangles.
-2. **Adapt.** Every triangle whose midpoint is closer to the circle than its own diameter is
-   refined. This is repeated recursively up to a maximum `--level`, so only a thin band of
-   elements around the circle gets fine.
+2. **Adapt.** Level by level, up to a maximum `--level`, every triangle that the circle cuts is
+   refined; the triangles completely inside or outside of the circle stay coarse. After each step
+   `t8_forest_iterate_replace` carries over which triangles are cut, so this is computed only
+   for the new triangles. Only a thin band of elements along the circle gets fine.
 3. **Sum up.** Each process adds up, for each triangle, the part of its area that lies inside
    the circle (*fractional area*). For the triangles that the circle cuts, the arc is replaced by
    the chord between the two points where the circle crosses the triangle's edges.
@@ -42,6 +43,8 @@ elements in parallel, reduce the result with MPI, and write VTK output.
 
 The original, simpler method counts a triangle fully if its midpoint is inside the circle, and
 not at all otherwise. It is available with `--fractional=0` and is shown in the pictures.
+Since it does not know which triangles the circle cuts, it refines every triangle whose midpoint is
+closer to the circle than the triangle's diameter, a band that is a few triangles wide.
 
 <p align="center">
   <img src="doc/images/compute_pi.jpg" width="900" alt="Left: the adapted mesh at level 13 with 393380 triangles, refined along the red unit circle; the approximation is 3.1415931. Right: a zoom onto the circle's boundary, where the triangles counted as inside are colored green.">
@@ -54,21 +57,22 @@ not at all otherwise. It is available with `--fractional=0` and is shown in the 
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="doc/images/convergence_dark.png">
-    <img src="doc/images/convergence_light.png" width="720" alt="Log-log plot of the approximation error against the number of triangles for three methods. Midpoint: the error falls irregularly to 7.9e-8 at 3.2 million triangles. Fractional: the error falls steadily to 2.3e-10. Fractional plus Richardson: the error falls fastest, to 3.1e-13.">
+    <img src="doc/images/convergence_light.png" width="720" alt="Log-log plot of the approximation error against the number of triangles for three methods. Midpoint: the error falls irregularly to 7.9e-8 at 3.2 million triangles. Fractional, with only about 40 percent of the triangles: the error falls steadily to 2.3e-10 at 1.3 million triangles. Fractional plus Richardson: the error falls fastest, to 3.1e-13.">
   </picture>
 </p>
 
-| Level | Triangles | Error, midpoint | Error, fractional | Error, fractional + Richardson (default) |
-|------:|----------:|------:|------:|------:|
-| 4 | 362 | 9.7 · 10⁻⁴ | 4.8 · 10⁻³ | 9.5 · 10⁻⁵ |
-| 8 | 10,772 | 1.9 · 10⁻⁴ | 1.6 · 10⁻⁵ | 2.0 · 10⁻⁷ |
-| 12 | 194,444 | 7.5 · 10⁻⁶ | 6.0 · 10⁻⁸ | 8.5 · 10⁻¹⁰ |
-| 16 | 3,202,244 | 7.9 · 10⁻⁸ | 2.3 · 10⁻¹⁰ | 3.1 · 10⁻¹³ |
+| Level | Triangles, midpoint | Error, midpoint | Triangles, fractional | Error, fractional | Error, fractional + Richardson (default) |
+|------:|----------:|------:|----------:|------:|------:|
+| 4 | 362 | 9.7 · 10⁻⁴ | 218 | 4.8 · 10⁻³ | 9.5 · 10⁻⁵ |
+| 8 | 10,772 | 1.9 · 10⁻⁴ | 5,042 | 1.6 · 10⁻⁵ | 2.0 · 10⁻⁷ |
+| 12 | 194,444 | 7.5 · 10⁻⁶ | 83,630 | 6.0 · 10⁻⁸ | 8.5 · 10⁻¹⁰ |
+| 16 | 3,202,244 | 7.9 · 10⁻⁸ | 1,342,154 | 2.3 · 10⁻¹⁰ | 3.1 · 10⁻¹³ |
 
 - **Midpoint:** the error drops roughly like 1/N in the number of triangles N, but not at every
   level, since triangles wrongly counted inside and outside the circle partly cancel.
 - **Fractional:** the error drops steadily like 1/N², by a factor of 4 per level, and the result
-  is always slightly below π.
+  is always slightly below π. Refining only the cut triangles needs about 2.4 times fewer triangles
+  than the band of the midpoint method, for the same result.
 - **Fractional + Richardson:** typically another 2–3 orders of magnitude. The gain varies from
   level to level, since the cut positions of the circle in the mesh change irregularly.
 
@@ -95,11 +99,19 @@ Fractional	1
 Richardson	1
 [t8] Constructed uniform forest with 2 global elements.
 [t8] Into t8_forest_adapt from 2 total elements
-[t8] Done t8_forest_adapt with 95732 total elements
+[t8] Done t8_forest_adapt with 8 total elements
+[t8] Into t8_forest_iterate_replace
+[t8] Done t8_forest_iterate_replace
+...
+[t8] Done t8_forest_adapt with 41696 total elements
+[t8] Into t8_forest_iterate_replace
+[t8] Done t8_forest_iterate_replace
 [t8] Pi at level 11:	3.14159241019350643498
 [t8] Error = 2.43396e-07
-[t8] Into t8_forest_adapt from 95732 total elements
-[t8] Done t8_forest_adapt with 194444 total elements
+[t8] Into t8_forest_adapt from 41696 total elements
+[t8] Done t8_forest_adapt with 83630 total elements
+[t8] Into t8_forest_iterate_replace
+[t8] Done t8_forest_iterate_replace
 [t8] Pi is approximately:	3.14159259337785989885
 [t8] Error = 6.02119e-08
 [t8] Richardson extrapolation of levels 11 and 12:	3.14159265443931090545

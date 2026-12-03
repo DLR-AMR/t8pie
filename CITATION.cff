@@ -1,0 +1,39 @@
+cff-version: 1.2.0
+message: >-
+  If you use t8pie, please cite it as below.
+  t8pie is built on t8code, please cite t8code as well (see references).
+title: t8pie
+version: 1.0.0
+date-released: "2026-12-03"
+repository-code: "https://github.com/DLR-AMR/t8pie"
+license: GPL-3.0-or-later
+type: software
+authors:
+  - given-names: Johannes
+    family-names: Albrecht Holke
+    email: Johannes.Holke@dlr.de
+    affiliation: "German Aerospace Center (DLR)"
+    orcid: "https://orcid.org/0000-0002-2783-3286"
+abstract: >-
+  t8pie approximates π with adaptive mesh refinement. It refines a triangle mesh of a square
+  along the unit circle and adds up the area inside the circle, with fractional element areas
+  (second order) and Richardson extrapolation. It is a small standalone project that uses the
+  parallel adaptive mesh library t8code as an external library and shows a complete AMR workflow:
+  coarse mesh, adaptation, load balancing, parallel evaluation and VTK output.
+keywords:
+  - adaptive mesh refinement
+  - AMR
+  - t8code
+  - pi
+  - MPI
+  - parallel computing
+  - Richardson extrapolation
+references:
+  - title: t8code
+    type: software
+    authors:
+      - name: "the t8code developers"
+    repository-code: "https://github.com/DLR-AMR/t8code"
+    url: "https://dlr-amr.github.io/t8code/"
+    doi: "10.5281/zenodo.7034838"
+    license: GPL-2.0-or-later

@@ -40,6 +40,7 @@ project that uses [t8code](https://github.com/DLR-AMR/t8code) as an external lib
 - GoogleTest tests, run with 4 MPI processes: error bounds of the midpoint method, second-order
   convergence of the fractional areas, correctness and gain of the Richardson extrapolation.
 - GitHub Actions CI builds t8pie, runs the tests and checks the indentation.
+- `CITATION.cff` with the citation metadata of t8pie and a reference to t8code.
 - README with an animation and a screenshot of the default method, in the style of
   [DLR-AMR/t8data#6](https://github.com/DLR-AMR/t8data/pull/6), and a convergence plot of all three
   methods. AGENTS.md describes the build, the tests and the coding guidelines.

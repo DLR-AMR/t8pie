@@ -171,6 +171,7 @@ ctest --output-on-failure
 | `doc/images/` | Pictures for this README. |
 | `AGENTS.md` | Development guide: build, test and coding guidelines. |
 | `NEWS.md` | Release notes. |
+| `CITATION.cff` | How to cite t8pie. |
 
 ## Background and credits
 
@@ -180,6 +181,11 @@ The animation and the screenshot show t8pie 1.0.0 runs (levels 0 to 13, 4 MPI pr
 pictures made for Pi Approximation Day 2025 (July 22nd) with the original midpoint method. Those pictures, the
 full-resolution video, the ParaView state and the VTK files are in
 [DLR-AMR/t8data#6](https://github.com/DLR-AMR/t8data/pull/6). The convergence plot was generated with t8pie runs for levels 0 to 16.
+
+## Citing
+
+If you use t8pie, please cite it with the metadata in [CITATION.cff](CITATION.cff)
+(GitHub shows it under "Cite this repository") and cite [t8code](https://github.com/DLR-AMR/t8code) as well.
 
 ## Contributing
 

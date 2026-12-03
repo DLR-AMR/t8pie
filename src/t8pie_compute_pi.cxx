@@ -361,6 +361,8 @@ t8pie_compute_pi_replace_cut_indicator (t8_forest_t forest_old, t8_forest_t fore
 /** Repartition a forest, so that each process has about the same number of leaf elements,
  * and send the cut indicators along with their elements.
  * This function is collective.
+ * The use of t8_forest_set_partition and t8_forest_partition_data follows the advection example of t8code
+ * (example/advect/t8_advection.cxx, GPL-2.0-or-later).
  * \param [in,out] forest               The committed forest. On output, the repartitioned forest.
  *                                      We take ownership of the input forest.
  * \param [in,out] circle_cuts_element  If not NULL, an array with one entry per local leaf element of \a forest,

@@ -5,7 +5,7 @@
 - [ ] The PR is *small enough* to be reviewed easily. If not, consider splitting up the changes in multiple PRs.
 - [ ] The title starts with one of the following prefixes: `Documentation:`, `Bugfix:`, `Feature:`, `Improvement:` or `Other:`.
 - [ ] If the PR is related to an issue, make sure to link it.
-- [ ] The author made sure that, as a reviewer, he/she would check all boxes below.
+- [ ] The author made sure that, as a reviewer, they would check all boxes below.
 
 **_All these boxes must be checked by the REVIEWERS before merging the pull request:_**
 
@@ -24,8 +24,7 @@ As a reviewer please read through all the code lines and make sure that the code
 If the Pull request introduces code that is not covered by the github action (for example coupling with a new library):
   - [ ] Should this use case be added to the github action?
   - [ ] If not, does the specific use case compile and all tests pass (check manually).
-#### Scripts and Wiki
-- [ ] If a new directory with source files is added, it must be covered by the `script/find_all_source_files.scp` to check the indentation of these files.
-- [ ] If this PR introduces a new feature, it must be covered in an example or tutorial and a Wiki article.
+#### Documentation
+- [ ] If this PR introduces a new feature, it is described in the README and listed in NEWS.md.
 #### License
 - [ ] The author added a BSD statement to `doc/` (or already has one).

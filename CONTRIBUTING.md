@@ -14,7 +14,7 @@ Please see our Wiki articles on [contributing to t8code](https://github.com/DLR-
 and [t8code coding guidelines](https://github.com/DLR-AMR/t8code/wiki/Coding-Guideline) for more details.
 
 t8pie and its direct contributions are licensed under the GPLv3 (see
-[COPYING](COPYING)). As a contributor, you certify that all your
+[LICENSE](LICENSE)). As a contributor, you certify that all your
 contributions are in conformance with the *Developer Certificate of Origin
 (Version 1.1)*, which is reproduced below.
 

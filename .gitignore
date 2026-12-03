@@ -42,3 +42,7 @@
 
 # Build directories (contain fetched dependencies)
 build*/
+
+# VTK output of t8pie_compute_pi and the tests
+*.vtu
+*.pvtu

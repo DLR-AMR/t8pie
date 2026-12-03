@@ -47,6 +47,6 @@
  * \return                          The approximation of pi, extrapolated if \a use_richardson is true.
  */
 double
-t8_approximate_Pi_by_embedding (const int level, const int use_fractional_area, const int use_richardson);
+t8pie_approximate_pi_by_embedding (const int level, const int use_fractional_area, const int use_richardson);
 
 #endif /* T8PIE_COMPUTE_PI_HXX */

@@ -17,7 +17,7 @@ t8code family; depending on t8code (GPL) is intended.
 | --- | --- |
 | `CMakeLists.txt` | Top-level build. Pulls in t8code via `FetchContent` (or `find_package` if `T8PIE_USE_SYSTEM_T8CODE=ON`). |
 | `src/` | The `t8pie` library. `t8pie_compute_pi.hxx/.cxx` (from t8code PR #1800): mesh setup, adaptation, area computation, VTK output. |
-| `t8pie_main.cxx` | The `t8pie_compute_pi` executable: command line parsing, MPI/sc/t8code setup, calls `t8_approximate_Pi_by_embedding`. |
+| `t8pie_main.cxx` | The `t8pie_compute_pi` executable: command line parsing, MPI/sc/t8code setup, calls `t8pie_approximate_pi_by_embedding`. |
 | `test/` | GoogleTest (googletest-mpi) tests, run with `mpirun -np 4` via CTest. |
 | `doc/images/` | README pictures. `compute_pi.gif`/`.jpg` come from DLR-AMR/t8data#6; `convergence_*.png` are generated from t8pie runs (levels 0–16). |
 | `cmake/` | Helper CMake files. |
@@ -80,8 +80,8 @@ The rules most relevant for this project:
 
 ### Naming
 
-- New free functions and structs use the prefix `t8pie_` (analogous to `t8_` in t8code).
-  Code taken from t8code (such as `src/t8pie_compute_pi.cxx`) may keep its `t8_` names.
+- Every free function, struct and file-level variable uses the prefix `t8pie_` (analogous to `t8_` in t8code),
+  also for code taken over from t8code.
   Functions that belong together share a longer prefix (`t8pie_compute_pi_...`).
 - `snake_case` for functions, structs, variables and members; members have no prefix.
 - Macros: `SCREAMING_SNAKE_CASE` with prefix `T8PIE_`. Configuration macros start with `T8PIE_ENABLE_` and are tested with `#if`, never `#ifdef`.

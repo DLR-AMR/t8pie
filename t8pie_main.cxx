@@ -91,7 +91,7 @@ main (int argc, char **argv)
                              "Turning it off.\n");
       use_richardson = 0;
     }
-    t8_approximate_Pi_by_embedding (level, use_fractional_area, use_richardson);
+    t8pie_approximate_pi_by_embedding (level, use_fractional_area, use_richardson);
   }
   else {
     /* wrong usage, or leftover arguments such as the 0 in "-f 0" */

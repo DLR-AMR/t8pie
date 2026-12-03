@@ -19,7 +19,7 @@
 */
 
 /** \file t8pie_gtest_compute_pi.cxx
- * Tests for \ref t8_approximate_Pi_by_embedding.
+ * Tests for \ref t8pie_approximate_pi_by_embedding.
  */
 
 #include <gtest/gtest.h>
@@ -44,7 +44,7 @@ TEST_P (t8pie_gtest_compute_pi, error_is_small)
 {
   const int level = GetParam ().first;
   const double max_error = GetParam ().second;
-  const double pi_approximation = t8_approximate_Pi_by_embedding (level, 0, 0);
+  const double pi_approximation = t8pie_approximate_pi_by_embedding (level, 0, 0);
   EXPECT_LT (std::fabs (pi_approximation - M_PI), max_error) << "pi approximation: " << pi_approximation;
 }
 
@@ -66,8 +66,8 @@ TEST_P (t8pie_gtest_compute_pi_fractional, second_order_convergence_from_below)
 {
   const int level = GetParam ();
   const int use_fractional_area = 1;
-  const double pi_coarse = t8_approximate_Pi_by_embedding (level, use_fractional_area, 0);
-  const double pi_fine = t8_approximate_Pi_by_embedding (level + 1, use_fractional_area, 0);
+  const double pi_coarse = t8pie_approximate_pi_by_embedding (level, use_fractional_area, 0);
+  const double pi_fine = t8pie_approximate_pi_by_embedding (level + 1, use_fractional_area, 0);
   EXPECT_LT (pi_coarse, M_PI);
   EXPECT_LT (pi_fine, M_PI);
 
@@ -93,9 +93,9 @@ TEST_P (t8pie_gtest_compute_pi_richardson, extrapolates_and_improves)
 {
   const int level = GetParam ();
   const int use_fractional_area = 1;
-  const double pi_coarse = t8_approximate_Pi_by_embedding (level - 1, use_fractional_area, 0);
-  const double pi_fine = t8_approximate_Pi_by_embedding (level, use_fractional_area, 0);
-  const double pi_richardson = t8_approximate_Pi_by_embedding (level, use_fractional_area, 1);
+  const double pi_coarse = t8pie_approximate_pi_by_embedding (level - 1, use_fractional_area, 0);
+  const double pi_fine = t8pie_approximate_pi_by_embedding (level, use_fractional_area, 0);
+  const double pi_richardson = t8pie_approximate_pi_by_embedding (level, use_fractional_area, 1);
 
   // The forests are equal, so only the rounding of the extrapolation formula may differ.
   const double expected_richardson = (4 * pi_fine - pi_coarse) / 3;

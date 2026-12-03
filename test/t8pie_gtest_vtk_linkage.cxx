@@ -62,11 +62,11 @@ TEST (t8pie_gtest_vtk_linkage, t8pie_and_t8code_use_same_vtk_version)
 
 TEST (t8pie_gtest_vtk_linkage, t8pie_uses_vtk_if_t8code_does)
 {
-  #if T8_ENABLE_VTK
-    #if !T8PIE_ENABLE_VTK
-      ASSERT_FALSE (true) << "t8code was linked against VTK but t8pie was not.";
-    #endif
-  #endif  
+#if T8_ENABLE_VTK
+#if !T8PIE_ENABLE_VTK
+  ASSERT_FALSE (true) << "t8code was linked against VTK but t8pie was not.";
+#endif
+#endif
 }
 
 /* Check whether we can successfully execute VTK code */

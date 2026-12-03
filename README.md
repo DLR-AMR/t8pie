@@ -1,85 +1,60 @@
 # t8pie
 
-A template repository for projects that link against t8code.
-The project is configured such that it will build as a new library.
-It includes testing with Googletest.
+Approximate π with an adaptive mesh, using [t8code](https://github.com/DLR-AMR/t8code) as an external library.
 
-## Quick Start
+The unit circle is embedded in a square mesh of triangles. Elements close to the circle's
+boundary are refined recursively up to a maximum level. π is then approximated as the total
+area of all elements whose centroid lies inside the circle.
 
-To set up this project with your custom project name:
-
-```bash
-./setup_project.sh your_project_name
-```
-
-or manually:
-
-```bash
-cmake -P configure_project.cmake -DPROJECT_NAME_LOWER=your_project_name
-```
-
-After running the setup script:
-- All template files (.in) will be processed
-- The generated files will have your project name
-- You can then commit these as your project
-
-
-Note: Currently this project relies on t8code's PR: https://github.com/DLR-AMR/t8code/pull/2010, which is not yet merged.
+The example `t8pie_compute_pi.cxx` is taken from the t8code pull request
+[DLR-AMR/t8code#1800](https://github.com/DLR-AMR/t8code/pull/1800) and adapted to t8code v4.
 
 ## Build
 
-After project setup, build with:
+Requirements: CMake ≥ 3.19, a C/C++20 compiler, MPI and git.
+t8code (and its dependencies libsc, p4est and googletest-mpi) is downloaded automatically with CMake's `FetchContent`.
 
 ```bash
 mkdir build && cd build
-cmake ..
-make
+cmake .. -DCMAKE_BUILD_TYPE=Release
+make -j
+ctest --output-on-failure
 ```
 
-If t8code, sc or p4est are not found by CMake, you can use:
+Options:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `T8PIE_T8CODE_GIT_TAG` | `v4.0.0-26.12` | t8code tag, branch or commit to fetch. |
+| `T8PIE_USE_SYSTEM_T8CODE` | `OFF` | Use an installed t8code instead (`-DT8CODE_DIR=... -DP4EST_DIR=... -DSC_DIR=...`). |
+| `T8PIE_BUILD_TESTS` | `ON` | Build the tests. |
+| `T8PIE_TEST_NUM_PROCESSES` | `4` | Number of MPI processes for the tests. |
+| `T8CODE_ENABLE_VTK` | `OFF` | Build the fetched t8code with VTK. t8pie then uses VTK as well. |
+
+## Run
 
 ```bash
-cmake -DT8CODE_DIR=path/to/T8CODEConfig.cmake -DP4EST_DIR=path/to/P4ESTConfig.cmake -DSC_DIR=path/to/SCConfig.cmake ..
+mpirun -np 4 ./t8pie_compute_pi --level 8
 ```
 
-We also recommend to use:
-
-```bash
--DCMAKE_INSTALL_PREFIX=/path/to/install
--DCMAKE_INSTALL_LIBDIR=/path/to/install
+```
+[t8] Pi is approximately:	3.14178466796875000000
+[t8] Error = 0.000192014
 ```
 
-when you want to locally install this package.
+For levels below 15 the adapted mesh is written to VTK files (`t8_compute_Pi__*.pvtu`)
+for viewing in ParaView. `--help` lists all options.
 
-To install, simply call:
+## Folders and files
 
-```bash
-make install
-```
+| Path | Content |
+| --- | --- |
+| `CMakeLists.txt` | Top-level CMake file, fetches t8code. |
+| `t8pie_compute_pi.cxx` | The `t8pie_compute_pi` executable. |
+| `test/` | GoogleTest tests, run in parallel via CTest. |
+| `AGENTS.md` | Development guide: build, test and coding guidelines. |
 
-## Folders and Files
+## Contributing
 
-### CMakeLists.txt
-
-The basic CMake setting file.
-Note that src/ and test/ folders have their own additional CMake files.
-
-### t8pie_main.cxx
-
-A main program to show how to use and link against t8pie and how to set up t8code.
-
-### src/
-
-Contains the source and header files of the library.
-
-src/t8pie_helloworld.cxx and .hxx define a very simple hello world function.
-
-### test/
-
-Contains tests.
-
-### thirdparty/
-
-Contains thirdparty libraries.
-This project ships with a copy of googletest-mpi which is compiled and linked to be used in tests.
-In future this copy could be replaced with using FetchContent in CMake (see also https://github.com/DLR-AMR/t8code/issues/1984).
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [AGENTS.md](AGENTS.md).
+The [t8code coding guidelines](https://github.com/DLR-AMR/t8code/wiki/Coding-Guideline) apply.

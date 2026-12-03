@@ -19,6 +19,7 @@ t8code family; depending on t8code (GPL) is intended.
 | `src/` | The `t8pie` library. `t8pie_compute_pi.hxx/.cxx` (from t8code PR #1800): mesh setup, adaptation, area computation, VTK output. |
 | `t8pie_main.cxx` | The `t8pie_compute_pi` executable: command line parsing, MPI/sc/t8code setup, calls `t8pie_approximate_pi_by_embedding`. |
 | `test/` | GoogleTest (googletest-mpi) tests, run with `mpirun -np 4` via CTest. |
+| `NEWS.md` | Release notes. Add every user-visible change to the section of the next release. |
 | `doc/images/` | README pictures. `compute_pi.gif`/`.jpg` come from DLR-AMR/t8data#6; `convergence_*.png` are generated from t8pie runs (levels 0–16). |
 | `build*/` | Build directories (git-ignored). `build/_deps/` holds the fetched sources of t8code, libsc, p4est and googletest-mpi. |
 

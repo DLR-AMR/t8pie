@@ -140,6 +140,7 @@ ctest --output-on-failure
 | `test/` | GoogleTest tests, run in parallel via CTest. |
 | `doc/images/` | Pictures for this README. |
 | `AGENTS.md` | Development guide: build, test and coding guidelines. |
+| `NEWS.md` | Release notes. |
 
 ## Background and credits
 

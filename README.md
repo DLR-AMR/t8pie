@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="doc/images/compute_pi.gif" width="800" alt="Animation: a square mesh of triangles is refined level by level along the unit circle. The triangle count rises from 2 to 194444 while the approximation of pi converges to 3.14160.">
+  <img src="doc/images/compute_pi.gif" width="800" alt="Animation: a square mesh of triangles is refined level by level, only where the unit circle cuts the triangles. The triangle count rises from 2 to 167,516 at level 13, while the approximation of pi converges to 3.141592654. The right side zooms onto the circle and colors each triangle by the part of it inside the circle, from gray (outside) to green (inside).">
 </p>
 
 How do you compute π with a mesh? Take a square, put the unit circle inside, and add up
@@ -44,14 +44,14 @@ elements in parallel, reduce the result with MPI, and write VTK output.
    `Elements_in_circle` that holds the fraction of each triangle inside the circle.
 
 The original, simpler method counts a triangle fully if its midpoint is inside the circle, and
-not at all otherwise. It is available with `--fractional=0` and is shown in the pictures.
+not at all otherwise. It is available with `--fractional=0`.
 Since it does not know which triangles the circle cuts, it refines every triangle whose midpoint is
 closer to the circle than the triangle's diameter, a band that is a few triangles wide.
 
 <p align="center">
-  <img src="doc/images/compute_pi.jpg" width="900" alt="Left: the adapted mesh at level 13 with 393380 triangles, refined along the red unit circle; the approximation is 3.1415931. Right: a zoom onto the circle's boundary, where the triangles counted as inside are colored green.">
+  <img src="doc/images/compute_pi.jpg" width="900" alt="Left: the adapted mesh at level 13 with 167,516 triangles, refined only along the red unit circle; the approximation is 3.141592654 with an error of 8.1e-11. Right: a zoom onto the circle's boundary. The triangles are colored by the part inside the circle, from gray to green; the refinement drops from fine at the circle to coarse inside within a few triangles.">
   <br>
-  <sub>Midpoint method, level 13: 393,380 triangles give π ≈ 3.1415931. Right: zoom onto the boundary — the triangles counted as inside are green.</sub>
+  <sub>Default method, level 13: 167,516 triangles give π ≈ 3.141592654. Right: zoom onto the boundary — only the triangles that the circle cuts are refined; the color shows the part of each triangle inside the circle.</sub>
 </p>
 
 ## Results
@@ -141,7 +141,7 @@ Richardson	1
 Write the values without a space (`-f0`, `--fractional=0`).
 
 Open the written `t8_compute_Pi__Triangle_x_1p000000_level_12_fractional.pvtu` in [ParaView](https://www.paraview.org/)
-and color by `Elements_in_circle`. Run with `--fractional=0` to reproduce the pictures above.
+and color by `Elements_in_circle`, the part of each triangle inside the circle.
 `./t8pie_compute_pi --help` lists all options.
 
 Run the tests with:
@@ -176,8 +176,9 @@ ctest --output-on-failure
 
 The π code (`src/t8pie_compute_pi.cxx`, `t8pie_main.cxx`) comes from the t8code pull request
 [DLR-AMR/t8code#1800](https://github.com/DLR-AMR/t8code/pull/1800) and was adapted to t8code v4.
-The animation and the screenshot were made for Pi Approximation Day 2025 (July 22nd).
-The full-resolution video, the ParaView state and the VTK files are in
+The animation and the screenshot show t8pie 1.0.0 runs (levels 0 to 13, 4 MPI processes), in the style of the
+pictures made for Pi Approximation Day 2025 (July 22nd) with the original midpoint method. Those pictures, the
+full-resolution video, the ParaView state and the VTK files are in
 [DLR-AMR/t8data#6](https://github.com/DLR-AMR/t8data/pull/6). The convergence plot was generated with t8pie runs for levels 0 to 16.
 
 ## Contributing

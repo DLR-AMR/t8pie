@@ -1,6 +1,6 @@
 # Release notes of t8pie
 
-## t8pie 1.0.0 (unreleased)
+## t8pie 1.0.0 (2026-12-03)
 
 First release of t8pie: approximating π with adaptive mesh refinement, as a standalone
 project that uses [t8code](https://github.com/DLR-AMR/t8code) as an external library.
@@ -40,6 +40,6 @@ project that uses [t8code](https://github.com/DLR-AMR/t8code) as an external lib
 - GoogleTest tests, run with 4 MPI processes: error bounds of the midpoint method, second-order
   convergence of the fractional areas, correctness and gain of the Richardson extrapolation.
 - GitHub Actions CI builds t8pie, runs the tests and checks the indentation.
-- README with an animation and a screenshot from
-  [DLR-AMR/t8data#6](https://github.com/DLR-AMR/t8data/pull/6) and a convergence plot of all three
+- README with an animation and a screenshot of the default method, in the style of
+  [DLR-AMR/t8data#6](https://github.com/DLR-AMR/t8data/pull/6), and a convergence plot of all three
   methods. AGENTS.md describes the build, the tests and the coding guidelines.

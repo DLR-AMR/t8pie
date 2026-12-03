@@ -35,10 +35,16 @@
  * Prints the approximation and its error. For \a level < 15 the adapted mesh is
  * written to VTK files with prefix t8_compute_Pi__<shape>_x_<x_minmax>_level_<level>.
  * This function is collective over sc_MPI_COMM_WORLD.
- * \param [in] level  The maximum refinement level. Larger values lead to better approximations.
- * \return            The approximation of pi.
+ * \param [in] level                The maximum refinement level. Larger values lead to better approximations.
+ * \param [in] use_fractional_area  If false, an element counts fully if its midpoint is inside the circle
+ *                                  (error O(h), where h is the size of the finest elements).
+ *                                  If true, each element contributes the part of its area that is inside
+ *                                  the circle, with the circle's boundary replaced by chords
+ *                                  (error O(h^2), always below pi). The VTK field Elements_in_circle then
+ *                                  holds this fraction instead of 0 or 1.
+ * \return                          The approximation of pi.
  */
 double
-t8_approximate_Pi_by_embedding (const int level);
+t8_approximate_Pi_by_embedding (const int level, const int use_fractional_area);
 
 #endif /* T8PIE_COMPUTE_PI_HXX */

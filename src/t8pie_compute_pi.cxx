@@ -107,8 +107,144 @@ t8_compute_pi_adapt_circle (t8_forest_t forest, t8_forest_t forest_from, t8_loci
   return element_is_close_to_circle;
 }
 
+/** Compute the area of the part of a triangle that lies inside the unit circle,
+ * where the circle's boundary is replaced by straight chords.
+ *
+ * The unit circle has its center at the origin and radius 1. A point p is inside if |p|^2 <= 1.
+ *
+ * Method:
+ * 1. Walk once around the triangle, edge by edge: corner 0 -> 1, 1 -> 2, 2 -> 0.
+ *    For each edge from \a start to \a end we add, in this order,
+ *    - the corner \a start, if it lies inside the circle, and
+ *    - every point where the open edge crosses the circle, ordered from \a start to \a end.
+ *    Points on the edge are parameterized as x(t) = start + t * (end - start), t in [0,1].
+ *    The crossings are the solutions t in (0,1) of |x(t)|^2 = 1, a quadratic equation in t:
+ *      a t^2 + 2 b t + c = 0  with  a = |end - start|^2,  b = start . (end - start),  c = |start|^2 - 1,
+ *    whose solutions are t = (-b - sqrt (b^2 - a c)) / a and t = (-b + sqrt (b^2 - a c)) / a.
+ *    An edge crosses the circle at most twice. Twice happens if both of its corners are outside
+ *    and the circle bulges through the edge.
+ * 2. The collected points are the corners of a polygon. Since the triangle intersected with the disk
+ *    is convex and we collected the points in the order of its boundary, this polygon is convex too.
+ *    It has the same corners as (triangle intersected with disk), except that each arc of the circle
+ *    is replaced by the chord between its two end points.
+ * 3. The area of the polygon is computed with the shoelace formula, see below.
+ *
+ * Special cases:
+ * - All corners inside: the polygon is the triangle itself.
+ * - No corner inside and no crossing: the polygon is empty and the area is 0.
+ * - An edge only touching the circle (b^2 - a c = 0), or fewer than 3 polygon points: these
+ *   regions have area 0 in the polygon. A corner exactly on the circle counts as inside;
+ *   crossings at t = 0 or t = 1 are skipped, so such a corner is never added twice.
+ *
+ * Error: the polygon misses exactly the circular segments between the chords and the arcs.
+ * A segment over a chord of length l on the unit circle has the area l^3/12 + O(l^5).
+ * Since l <= h, the diameter of the triangle, the error is O(h^3) per triangle and always has
+ * the same sign: the returned area is never larger than the exact area.
+ * Summed over the O(1/h) triangles along the circle, the total error is O(h^2).
+ *
+ * \param [in] corners  The x and y coordinates of the three corners of the triangle, in the coordinates
+ *                      in which the circle is the unit circle (the reference square [-x_minmax,x_minmax]^2).
+ *                      The corners may be ordered clockwise or counterclockwise.
+ * \return              The area of the polygon, i.e. the area of the triangle inside the circle up to
+ *                      the circular segments described above.
+ */
 static double
-t8_approximate_Pi_compute_embedded (t8_forest_t forest, double *inner_circle_indicator, double *pi_on_each_element)
+t8_compute_pi_triangle_area_inside_circle (const double corners[3][2])
+{
+  const int num_corners = 3;
+  // Each edge adds at most 3 points: its start corner and up to 2 crossings.
+  const int max_polygon_points = 3 * num_corners;
+  // The corners of the polygon (x and y), in the order in which we walk around the triangle.
+  double polygon[max_polygon_points][2];
+  int num_polygon_points = 0;
+
+  // Step 1: walk around the triangle and collect the polygon's corners.
+  for (int icorner = 0; icorner < num_corners; ++icorner) {
+    // The current edge goes from corner icorner to the next corner.
+    const double *start = corners[icorner];
+    const double *end = corners[(icorner + 1) % num_corners];
+    // |start|^2, the squared distance of the start corner to the circle's center.
+    const double start_dist_squared = start[0] * start[0] + start[1] * start[1];
+    if (start_dist_squared <= 1) {
+      polygon[num_polygon_points][0] = start[0];
+      polygon[num_polygon_points][1] = start[1];
+      num_polygon_points++;
+    }
+    /* Find all t in (0,1) with |start + t * direction|^2 = 1, where direction = end - start.
+     * This is the quadratic equation a t^2 + 2 b t + c = 0 with the coefficients below. */
+    const double direction[2] = { end[0] - start[0], end[1] - start[1] };
+    const double a = direction[0] * direction[0] + direction[1] * direction[1];  // |direction|^2 > 0
+    const double b = start[0] * direction[0] + start[1] * direction[1];          // start . direction
+    const double c = start_dist_squared - 1;  // < 0 if start is inside, > 0 if outside
+    /* The infinite line through the edge crosses the circle twice if the discriminant is positive,
+     * touches it if it is 0, and misses it if it is negative. */
+    const double discriminant = b * b - a * c;
+    if (discriminant > 0) {
+      const double sqrt_discriminant = sqrt (discriminant);
+      // Both solutions in ascending order, so that the points are added in the order of the edge.
+      const double roots[2] = { (-b - sqrt_discriminant) / a, (-b + sqrt_discriminant) / a };
+      for (const double t : roots) {
+        // Only crossings strictly between the corners. The corners themselves are handled above.
+        if (0 < t && t < 1) {
+          polygon[num_polygon_points][0] = start[0] + t * direction[0];
+          polygon[num_polygon_points][1] = start[1] + t * direction[1];
+          num_polygon_points++;
+        }
+      }
+    }
+  }
+  T8_ASSERT (num_polygon_points <= max_polygon_points);
+
+  /* Step 3: shoelace formula. For a polygon with corners p_0, ..., p_{n-1} in boundary order,
+   * its area is |sum_i (x_i * y_{i+1} - x_{i+1} * y_i)| / 2, with indices modulo n.
+   * The sum is positive for counterclockwise and negative for clockwise order, hence the absolute value.
+   * With fewer than 3 points the sum is 0. */
+  double twice_area = 0;
+  for (int ipoint = 0; ipoint < num_polygon_points; ++ipoint) {
+    const double *point = polygon[ipoint];
+    const double *next_point = polygon[(ipoint + 1) % num_polygon_points];
+    twice_area += point[0] * next_point[1] - next_point[0] * point[1];
+  }
+  return fabs (twice_area) / 2;
+}
+
+/** Compute the area of the part of a triangle element that lies inside the unit circle,
+ * see \ref t8_compute_pi_triangle_area_inside_circle.
+ * \param [in] forest    The forest.
+ * \param [in] ltree_id  The local id of the tree of \a element.
+ * \param [in] element   A triangle element.
+ * \return               The area inside the circle, in the coordinates of the reference square.
+ */
+static double
+t8_compute_pi_element_area_inside_circle (t8_forest_t forest, const t8_locidx_t ltree_id, const t8_element_t *element)
+{
+  T8_ASSERT (t8_forest_get_tree_class (forest, ltree_id) == T8_ECLASS_TRIANGLE);
+  const int num_corners = 3;
+  double corner_coords[num_corners][2];
+  // Compute the coordinates of the triangle's corners.
+  for (int icorner = 0; icorner < num_corners; ++icorner) {
+    double corner_in_unit_square[3];
+    t8_forest_element_coordinate (forest, ltree_id, element, icorner, corner_in_unit_square);
+    t8_compute_pi_translate_coordinates (x_minmax, x_minmax, corner_in_unit_square, corner_coords[icorner]);
+  }
+  return t8_compute_pi_triangle_area_inside_circle (corner_coords);
+}
+
+/** Given a triangle in the forest compute its area in our reference geometry. 
+ * \param [in] forest    The forest.
+ * \param [in] ltree_id  The local id of the tree of \a element.
+ * \param [in] element   A triangle element.
+ * \return               The area of the triangle in our reference geometry.
+ */
+static inline double
+t8pie_compute_triangle_area (const t8_forest_t forest, const t8_locidx_t itree, const t8_element_t *triangle)
+{
+  return t8_forest_element_volume (forest, itree, triangle) * 2 * x_minmax * 2 * x_minmax;
+}
+
+static double
+t8_approximate_Pi_compute_embedded (t8_forest_t forest, const int use_fractional_area, double *inner_circle_indicator,
+                                    double *pi_on_each_element)
 {
   // Iterate over all elements.
   // If they are inside the circle, i.e. their midpoint is
@@ -124,19 +260,29 @@ t8_approximate_Pi_compute_embedded (t8_forest_t forest, double *inner_circle_ind
     const t8_locidx_t num_elements = t8_forest_get_tree_num_leaf_elements (forest, itree);
     for (t8_locidx_t ielement = 0; ielement < num_elements; ++ielement) {
       const t8_element_t *element = t8_forest_get_leaf_element_in_tree (forest, itree, ielement);
-      double element_midpoint[3];
-      t8_forest_element_centroid (forest, itree, element, element_midpoint);
-      const double distance = t8_compute_pi_compute_length (x_minmax, element_midpoint);
-      if (distance <= 1) {
-        // The element is inside the circle,
-        // add its area to our computation.
-        // We nee to scale the volume from the unit square to the reference square
-        const double element_volume = t8_forest_element_volume (forest, itree, element) * 2 * x_minmax * 2 * x_minmax;
-        partition_area += element_volume;
-        inner_circle_indicator[local_element_id] = 1;
+      if (use_fractional_area) {
+        // Add the part of the element that is inside the circle.
+        // The indicator is the fraction of the element inside the circle.
+        const double element_volume = t8pie_compute_triangle_area (forest, itree, element);
+        const double area_inside = t8_compute_pi_element_area_inside_circle (forest, itree, element);
+        partition_area += area_inside;
+        inner_circle_indicator[local_element_id] = area_inside / element_volume;
       }
-      else {
-        inner_circle_indicator[local_element_id] = 0;
+      else {  // not use_fractional_area
+        double element_midpoint[3];
+        t8_forest_element_centroid (forest, itree, element, element_midpoint);
+        const double distance = t8_compute_pi_compute_length (x_minmax, element_midpoint);
+        if (distance <= 1) {
+          // The element is inside the circle,
+          // add its area to our computation.
+          // We nee to scale the volume from the unit square to the reference square
+          const double element_volume = t8pie_compute_triangle_area (forest, itree, element);
+          partition_area += element_volume;
+          inner_circle_indicator[local_element_id] = 1;
+        }
+        else {
+          inner_circle_indicator[local_element_id] = 0;
+        }
       }
       local_element_id++;
     }
@@ -161,7 +307,7 @@ t8_approximate_Pi_compute_embedded (t8_forest_t forest, double *inner_circle_ind
 }
 
 double
-t8_approximate_Pi_by_embedding (const int level)
+t8_approximate_Pi_by_embedding (const int level, const int use_fractional_area)
 {
   /* Build a unit square cmesh */
   const bool cmesh_bcast = false;
@@ -178,8 +324,8 @@ t8_approximate_Pi_by_embedding (const int level)
   const t8_scheme *default_scheme = t8_scheme_new_default ();
   const bool forest_do_ghost = false;
 
-  t8_global_productionf ("Approximating Pi with parameters:\nLevel\t%i\nX\t%f\nShape\t%s\n", level, x_minmax,
-                         shape_string);
+  t8_global_productionf ("Approximating Pi with parameters:\nLevel\t%i\nX\t%f\nShape\t%s\nFractional\t%i\n", level,
+                         x_minmax, shape_string, use_fractional_area);
   t8_forest_t forest = t8_forest_new_uniform (square_domain, default_scheme, uniform_level, forest_do_ghost, comm);
 
   const bool adapt_recursive = true;  // Note: this might break load-balancing in parallel when
@@ -199,12 +345,14 @@ t8_approximate_Pi_by_embedding (const int level)
   vtk_data[1].type = T8_VTK_SCALAR;
   snprintf (vtk_data[1].description, BUFSIZ, "Pi");
 
-  const double Pi_approx = t8_approximate_Pi_compute_embedded (forest_adapt, vtk_data[0].data, vtk_data[1].data);
+  const double Pi_approx
+    = t8_approximate_Pi_compute_embedded (forest_adapt, use_fractional_area, vtk_data[0].data, vtk_data[1].data);
   t8_global_productionf ("Pi is approximately:\t%.20f\n", Pi_approx);
   const double error = fabs (Pi_approx - M_PI);
   t8_global_productionf ("Error = %g\n", error);
   char outfile[1024];
-  snprintf (outfile, 1024, "t8_compute_Pi__%s_x_%f_level_%i", shape_string, x_minmax, level);
+  snprintf (outfile, 1024, "t8_compute_Pi__%s_x_%f_level_%i%s", shape_string, x_minmax, level,
+            use_fractional_area ? "_fractional" : "");
   // We need to remove the decimal point "." from the string and replace it, since
   // paraview interprets the "." as the end of the filename.
   char *decimal_point = strchr (outfile, '.');

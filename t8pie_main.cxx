@@ -36,6 +36,7 @@ main (int argc, char **argv)
   char help[BUFSIZ];
   int level;
   int helpme;
+  int use_fractional_area;
 
   /* brief help message */
   snprintf (usage, BUFSIZ,
@@ -68,7 +69,9 @@ main (int argc, char **argv)
   sc_options_add_switch (opt, 'h', "help", &helpme, "Display a short help message.");
   sc_options_add_int (
     opt, 'l', "level", &level, 4,
-    "The adaptoive refinement level of the mesh. Larger values lead to better approximations of Pi. Default: 4");
+    "The adaptive refinement level of the mesh. Larger values lead to better approximations of Pi. Default: 4");
+  sc_options_add_switch (opt, 'f', "fractional", &use_fractional_area,
+                         "Count the part of each element inside the circle instead of deciding by the midpoint.");
   const int parsed = sc_options_parse (t8_get_package_id (), SC_LP_ERROR, opt, argc, argv);
   if (helpme) {
     /* display help message and usage */
@@ -76,7 +79,7 @@ main (int argc, char **argv)
     sc_options_print_usage (t8_get_package_id (), SC_LP_ERROR, opt, NULL);
   }
   else if (parsed >= 0) {
-    t8_approximate_Pi_by_embedding (level);
+    t8_approximate_Pi_by_embedding (level, use_fractional_area);
   }
   else {
     /* wrong usage */

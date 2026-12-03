@@ -44,7 +44,7 @@ TEST_P (t8pie_gtest_compute_pi, error_is_small)
 {
   const int level = GetParam ().first;
   const double max_error = GetParam ().second;
-  const double pi_approximation = t8_approximate_Pi_by_embedding (level);
+  const double pi_approximation = t8_approximate_Pi_by_embedding (level, 0);
   EXPECT_LT (std::fabs (pi_approximation - M_PI), max_error) << "pi approximation: " << pi_approximation;
 }
 
@@ -53,3 +53,30 @@ TEST_P (t8pie_gtest_compute_pi, error_is_small)
 INSTANTIATE_TEST_SUITE_P (t8pie_gtest_compute_pi_levels, t8pie_gtest_compute_pi,
                           testing::Values (t8pie_compute_pi_test_param (4, 5e-3), t8pie_compute_pi_test_param (8, 1e-3),
                                            t8pie_compute_pi_test_param (10, 2e-4)));
+
+/** Fixture for the pi approximation with fractional element areas, parameterized by the refinement level. */
+struct t8pie_gtest_compute_pi_fractional: public testing::TestWithParam<int>
+{
+};
+
+/* With fractional areas the circle's boundary is replaced by chords, so the approximation
+ * is always smaller than pi and the error is O(h^2): halving h (one level more) divides the
+ * error by about 4. Observed ratios with t8code v4.0.0 are between 3.96 and 4.14 for levels 7 to 16. */
+TEST_P (t8pie_gtest_compute_pi_fractional, second_order_convergence_from_below)
+{
+  const int level = GetParam ();
+  const int use_fractional_area = 1;
+  const double pi_coarse = t8_approximate_Pi_by_embedding (level, use_fractional_area);
+  const double pi_fine = t8_approximate_Pi_by_embedding (level + 1, use_fractional_area);
+  EXPECT_LT (pi_coarse, M_PI);
+  EXPECT_LT (pi_fine, M_PI);
+
+  const double error_ratio = (M_PI - pi_coarse) / (M_PI - pi_fine);
+  const double min_error_ratio = 3.5;
+  const double max_error_ratio = 4.5;
+  EXPECT_GT (error_ratio, min_error_ratio) << "errors: " << M_PI - pi_coarse << ", " << M_PI - pi_fine;
+  EXPECT_LT (error_ratio, max_error_ratio) << "errors: " << M_PI - pi_coarse << ", " << M_PI - pi_fine;
+}
+
+INSTANTIATE_TEST_SUITE_P (t8pie_gtest_compute_pi_fractional_levels, t8pie_gtest_compute_pi_fractional,
+                          testing::Values (7, 9));

@@ -1,0 +1,82 @@
+#  This file is part of t8pie.
+#
+#  Copyright (C) 2026 the developers
+#
+#  t8pie is free software; you can redistribute it and/or modify
+#  it under the terms of the GNU General Public License as published by
+#  the Free Software Foundation; either version 3 of the License, or
+#  (at your option) any later version.
+#
+#  t8pie is distributed in the hope that it will be useful,
+#  but WITHOUT ANY WARRANTY; without even the implied warranty of
+#  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+#  GNU General Public License for more details.
+#
+#  You should have received a copy of the GNU General Public License
+#  along with t8pie; if not, write to the Free Software Foundation, Inc.,
+#  51 Franklin Street, Fifth Floor, Boston, MA 02110-1301, USA.
+
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+  workflow_dispatch:
+
+# Cancel a running check of a branch or pull request when a newer commit arrives.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build and test (Debug, MPICH)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MPI
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y mpich libmpich-dev
+
+      # Debug enables t8code's and t8pie's T8_ASSERT checks.
+      # t8code, libsc, p4est and googletest-mpi are fetched by CMake.
+      - name: Configure
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+
+      - name: Build
+        run: cmake --build build -j 4
+
+      # The tests run with 4 MPI processes (T8PIE_TEST_NUM_PROCESSES).
+      - name: Test
+        run: ctest --test-dir build --output-on-failure
+
+      - name: Run the example
+        working-directory: build
+        run: |
+          mpirun -np 4 ./t8pie_compute_pi --level 10
+          mpirun -np 4 ./t8pie_compute_pi --level 10 -f0
+
+  indent:
+    name: Check indentation (clang-format 17)
+    runs-on: ubuntu-24.04
+    env:
+      # Use the style file of the t8code version that t8pie builds against (see CMakeLists.txt).
+      T8CODE_TAG: v4.0.0-26.12
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install clang-format
+        run: pip install clang-format==17.0.1
+
+      - name: Get t8code's style file
+        run: curl -fsSL -o "$RUNNER_TEMP/.clang-format" "https://raw.githubusercontent.com/DLR-AMR/t8code/${T8CODE_TAG}/.clang-format"
+
+      - name: Check all C++ files
+        run: git ls-files '*.cxx' '*.hxx' | xargs clang-format --style="file:$RUNNER_TEMP/.clang-format" --dry-run --Werror

@@ -58,6 +58,9 @@ Useful CMake options:
 - `-DT8PIE_BUILD_TESTS=OFF` to skip the tests.
 - `-DT8CODE_ENABLE_VTK=ON` to build the fetched t8code with VTK (requires a VTK installation).
 
+GitHub Actions (`.github/workflows/ci.yml`) builds in Debug mode, runs `ctest` and the example,
+and checks the indentation with clang-format 17 on every push to `main` and every pull request.
+
 Before finishing a change: the project must configure and build without warnings
 in our own code, `ctest` must pass, and new code must be valgrind-clean
 (`valgrind --leak-check=full ./t8pie_compute_pi -l 5`).

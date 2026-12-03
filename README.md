@@ -1,6 +1,10 @@
 <h1 align="center">t8pie</h1>
 
 <p align="center">
+  <a href="https://github.com/DLR-AMR/t8pie/actions/workflows/ci.yml"><img src="https://github.com/DLR-AMR/t8pie/actions/workflows/ci.yml/badge.svg" alt="CI status"></a>
+</p>
+
+<p align="center">
   <b>Computing π with adaptive mesh refinement — powered by <a href="https://github.com/DLR-AMR/t8code">t8code</a>.</b>
 </p>
 

@@ -88,6 +88,8 @@ add_subdirectory( src )
 # The pi approximation example (from t8code PR #1800).
 add_executable( t8pie_compute_pi t8pie_main.cxx )
 target_link_libraries( t8pie_compute_pi PRIVATE t8pie T8CODE::T8 )
+# Make the project version available to the executable, which prints it at startup.
+target_compile_definitions( t8pie_compute_pi PRIVATE T8PIE_VERSION="${PROJECT_VERSION}" )
 install( TARGETS t8pie_compute_pi RUNTIME )
 
 if( BUILD_TESTING AND T8PIE_BUILD_TESTS )

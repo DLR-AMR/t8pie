@@ -31,11 +31,18 @@
 #include <t8_cmesh/t8_cmesh_examples.h>
 #include <sstream>
 
-// Half the side length of our reference square in which we embed the unit circle
-const double x_minmax = 1.0;  // TODO: Having it as const is not so clean.
+/** Half the side length of the reference square [-x_minmax,x_minmax]^2 in which we embed the unit circle.
+ * The coarse mesh covers the unit square [0,1]^2. Its coordinates are transformed to the reference square
+ * with \ref t8pie_compute_pi_translate_coordinates. */
+static constexpr double t8pie_compute_pi_x_minmax = 1.0;
 
-/* Transform coordinates from the [0,1]x[0,1]x[0] unit square (in 3D) to
- * the [-x_minmax,x_minmax]x[-y_minmax,y_minmax] square (in 2D) that contains the unit circle*/
+/** Transform coordinates from the unit square [0,1]x[0,1]x{0} (in 3D) to the
+ * square [-x_minmax,x_minmax]x[-y_minmax,y_minmax] (in 2D) that contains the unit circle.
+ * \param [in]  x_minmax               Half the side length of the target square in x direction.
+ * \param [in]  y_minmax               Half the side length of the target square in y direction.
+ * \param [in]  coords_in_unit_square  The x, y and z coordinates of a point in the unit square. z is ignored.
+ * \param [out] translated_coords      The x and y coordinates of the point in the target square.
+ */
 static void
 t8pie_compute_pi_translate_coordinates (const double x_minmax, const double y_minmax,
                                         const double coords_in_unit_square[3], double translated_coords[2])
@@ -58,9 +65,14 @@ t8pie_compute_pi_translate_coordinates (const double x_minmax, const double y_mi
   T8_ASSERT (-y_minmax <= translated_coords[1] && translated_coords[1] <= y_minmax);
 }
 
-/* Given a point in [0,1]x[0,1]x[0] (3D),
- * transform it to [-x_minmax,x_minmax]x[-x_minmax,x_minmax] and
- * calculate its distance to the unit circle. */
+/** Compute the distance of a point to the center of the unit circle (the origin).
+ * The point is given in the unit square [0,1]x[0,1]x{0} and is first transformed to
+ * the square [-x_minmax,x_minmax]^2, see \ref t8pie_compute_pi_translate_coordinates.
+ * \param [in] x_minmax  Half the side length of the target square.
+ * \param [in] point     The x, y and z coordinates of the point in the unit square. z is ignored.
+ * \return               The distance of the transformed point to the origin. The point is inside
+ *                       the unit circle if and only if this is at most 1.
+ */
 static double
 t8pie_compute_pi_compute_length (const double x_minmax, const double point[3])
 {
@@ -72,7 +84,22 @@ t8pie_compute_pi_compute_length (const double x_minmax, const double point[3])
   return distance;
 }
 
-// TODO: Comment
+/** Adapt callback that refines elements close to the boundary of the unit circle.
+ * An element is refined if its level is smaller than the maximum level and the distance
+ * of its midpoint to the circle is smaller than its diameter (both in the reference square).
+ * Elements are never coarsened. The parameters are those of t8_forest_adapt_t, see
+ * t8_forest/t8_forest_general.h.
+ * \param [in] forest        The forest that is created. Its user data points to the maximum level (an int).
+ * \param [in] forest_from   The forest that is adapted.
+ * \param [in] ltree_id      The local id of the tree of the element in \a forest_from.
+ * \param [in] tree_class    The class of this tree.
+ * \param [in] lelement_id   The local id of the element in its tree (unused).
+ * \param [in] scheme        The refinement scheme.
+ * \param [in] is_family     Whether \a elements form a family (unused).
+ * \param [in] num_elements  The number of entries in \a elements (unused).
+ * \param [in] elements      The element to check is elements[0].
+ * \return                   1 if the element should be refined, 0 if it remains unchanged.
+ */
 static int
 t8pie_compute_pi_adapt_circle (t8_forest_t forest, t8_forest_t forest_from, t8_locidx_t ltree_id,
                                const t8_eclass_t tree_class, [[maybe_unused]] t8_locidx_t lelement_id,
@@ -90,14 +117,14 @@ t8pie_compute_pi_adapt_circle (t8_forest_t forest, t8_forest_t forest_from, t8_l
   double midpoint[3];
   t8_forest_element_centroid (forest_from, ltree_id, element, midpoint);
 
-  const double distance = fabs (1 - t8pie_compute_pi_compute_length (x_minmax, midpoint));
+  const double distance = fabs (1 - t8pie_compute_pi_compute_length (t8pie_compute_pi_x_minmax, midpoint));
 
   /* If the midpoint in closer to the circle then the diameter of the element (scaled to the reference square),
    * we refine the element */
   const double element_diam = t8_forest_element_diam (forest_from, ltree_id, element);
   /* The diameter in the reference geometry is the unit square diameter times
    * the side length size of the reference square. */
-  const double scaled_element_diam = element_diam * x_minmax * 2;
+  const double scaled_element_diam = element_diam * t8pie_compute_pi_x_minmax * 2;
 
   // Distance
   const bool element_is_close_to_circle = distance < scaled_element_diam;
@@ -141,7 +168,7 @@ t8pie_compute_pi_adapt_circle (t8_forest_t forest, t8_forest_t forest_from, t8_l
  * Summed over the O(1/h) triangles along the circle, the total error is O(h^2).
  *
  * \param [in] corners  The x and y coordinates of the three corners of the triangle, in the coordinates
- *                      in which the circle is the unit circle (the reference square [-x_minmax,x_minmax]^2).
+ *                      in which the circle is the unit circle (the reference square [-t8pie_compute_pi_x_minmax,t8pie_compute_pi_x_minmax]^2).
  *                      The corners may be ordered clockwise or counterclockwise.
  * \return              The area of the polygon, i.e. the area of the triangle inside the circle up to
  *                      the circular segments described above.
@@ -224,23 +251,40 @@ t8pie_compute_pi_element_area_inside_circle (t8_forest_t forest, const t8_locidx
   for (int icorner = 0; icorner < num_corners; ++icorner) {
     double corner_in_unit_square[3];
     t8_forest_element_coordinate (forest, ltree_id, element, icorner, corner_in_unit_square);
-    t8pie_compute_pi_translate_coordinates (x_minmax, x_minmax, corner_in_unit_square, corner_coords[icorner]);
+    t8pie_compute_pi_translate_coordinates (t8pie_compute_pi_x_minmax, t8pie_compute_pi_x_minmax, corner_in_unit_square,
+                                            corner_coords[icorner]);
   }
   return t8pie_compute_pi_triangle_area_inside_circle (corner_coords);
 }
 
-/** Given a triangle in the forest compute its area in our reference geometry. 
+/** Given a triangle in the forest compute its area in our reference geometry.
  * \param [in] forest    The forest.
- * \param [in] ltree_id  The local id of the tree of \a element.
- * \param [in] element   A triangle element.
+ * \param [in] itree     The local id of the tree of \a triangle.
+ * \param [in] triangle  A triangle element.
  * \return               The area of the triangle in our reference geometry.
  */
 static inline double
 t8pie_compute_triangle_area (const t8_forest_t forest, const t8_locidx_t itree, const t8_element_t *triangle)
 {
-  return t8_forest_element_volume (forest, itree, triangle) * 2 * x_minmax * 2 * x_minmax;
+  return t8_forest_element_volume (forest, itree, triangle) * 2 * t8pie_compute_pi_x_minmax * 2
+         * t8pie_compute_pi_x_minmax;
 }
 
+/** Approximate the area of the unit circle, which is pi * r^2 = pi, on a forest.
+ * Each process sums up the contributions of its local leaf elements, the global sum is
+ * computed with an MPI_Allreduce over sc_MPI_COMM_WORLD. This function is collective.
+ * \param [in]  forest                  A committed forest of triangles.
+ * \param [in]  use_fractional_area     If false, an element contributes its full area if its midpoint is inside
+ *                                      the circle and nothing otherwise. If true, each element contributes the
+ *                                      part of its area inside the circle, see
+ *                                      \ref t8pie_compute_pi_element_area_inside_circle.
+ * \param [out] inner_circle_indicator  An array with one entry per local leaf element. On output, the
+ *                                      contributed fraction of each element: 0 or 1 if \a use_fractional_area
+ *                                      is false, a value in [0,1] otherwise.
+ * \param [out] pi_on_each_element      An array with one entry per local leaf element. On output, every entry
+ *                                      holds the global approximation of pi (for VTK output).
+ * \return                              The global approximation of pi.
+ */
 static double
 t8pie_approximate_pi_compute_embedded (t8_forest_t forest, const int use_fractional_area,
                                        double *inner_circle_indicator, double *pi_on_each_element)
@@ -251,7 +295,7 @@ t8pie_approximate_pi_compute_embedded (t8_forest_t forest, const int use_fractio
   // This will compute the area of the unit circle, which is
   //  A = Pi*r*r = Pi
   //
-  // TODO: We can optimize this by using search and discard elements if their midpoint is outside of the circle?
+  // Possible optimization: use a search to discard elements whose midpoint is outside of the circle.
   const t8_locidx_t num_trees = t8_forest_get_num_local_trees (forest);
   double partition_area = 0;  // The volume on this process
   t8_locidx_t local_element_id = 0;
@@ -270,7 +314,7 @@ t8pie_approximate_pi_compute_embedded (t8_forest_t forest, const int use_fractio
       else {  // not use_fractional_area
         double element_midpoint[3];
         t8_forest_element_centroid (forest, itree, element, element_midpoint);
-        const double distance = t8pie_compute_pi_compute_length (x_minmax, element_midpoint);
+        const double distance = t8pie_compute_pi_compute_length (t8pie_compute_pi_x_minmax, element_midpoint);
         if (distance <= 1) {
           // The element is inside the circle,
           // add its area to our computation.
@@ -328,8 +372,8 @@ t8pie_approximate_pi_by_embedding (const int level, const int use_fractional_are
   const bool forest_do_ghost = false;
 
   t8_global_productionf (
-    "Approximating Pi with parameters:\nLevel\t%i\nX\t%f\nShape\t%s\nFractional\t%i\nRichardson\t%i\n", level, x_minmax,
-    shape_string, use_fractional_area, use_richardson);
+    "Approximating Pi with parameters:\nLevel\t%i\nX\t%f\nShape\t%s\nFractional\t%i\nRichardson\t%i\n", level,
+    t8pie_compute_pi_x_minmax, shape_string, use_fractional_area, use_richardson);
   t8_forest_t forest = t8_forest_new_uniform (square_domain, default_scheme, uniform_level, forest_do_ghost, comm);
 
   const bool adapt_recursive = true;  // Note: this might break load-balancing in parallel when
@@ -386,7 +430,7 @@ t8pie_approximate_pi_by_embedding (const int level, const int use_fractional_are
     t8_global_productionf ("Error = %g\n", fabs (Pi_result - M_PI));
   }
   char outfile[1024];
-  snprintf (outfile, 1024, "t8_compute_Pi__%s_x_%f_level_%i%s", shape_string, x_minmax, level,
+  snprintf (outfile, 1024, "t8_compute_Pi__%s_x_%f_level_%i%s", shape_string, t8pie_compute_pi_x_minmax, level,
             use_fractional_area ? "_fractional" : "");
   // We need to remove the decimal point "." from the string and replace it, since
   // paraview interprets the "." as the end of the filename.

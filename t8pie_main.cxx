@@ -62,6 +62,7 @@ main (int argc, char **argv)
 
   sc_init (sc_MPI_COMM_WORLD, 1, 1, NULL, SC_LP_ESSENTIAL);
   t8_init (SC_LP_DEFAULT);
+  t8_global_productionf ("This is t8pie %s\n", T8PIE_VERSION);
 
   /* initialize command line argument parser */
   opt = sc_options_new (argv[0]);

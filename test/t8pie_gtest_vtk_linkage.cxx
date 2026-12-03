@@ -1,7 +1,7 @@
 /*
   This file is part of t8pie.
 
-  Copyright (C) 2025 the developers
+  Copyright (C) 2026 the developers
 
   t8pie is free software; you can redistribute it and/or modify
   it under the terms of the GNU General Public License as published by

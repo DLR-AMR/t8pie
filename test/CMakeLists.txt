@@ -31,11 +31,12 @@ function( add_t8pie_cpp_test )
   cmake_parse_arguments( ADD_T8PIE_CPP_TEST "" "NAME" "SOURCES" ${ARGN} )
 
   add_executable( ${ADD_T8PIE_CPP_TEST_NAME} ${ADD_T8PIE_CPP_TEST_SOURCES} t8pie_gtest_main.cxx )
-  target_link_libraries( ${ADD_T8PIE_CPP_TEST_NAME} PRIVATE T8CODE::T8 gtest )
+  target_link_libraries( ${ADD_T8PIE_CPP_TEST_NAME} PRIVATE t8pie T8CODE::T8 gtest )
 
   add_test( NAME ${ADD_T8PIE_CPP_TEST_NAME}
             COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} ${T8PIE_TEST_NUM_PROCESSES}
                     ${MPIEXEC_PREFLAGS} $<TARGET_FILE:${ADD_T8PIE_CPP_TEST_NAME}> ${MPIEXEC_POSTFLAGS} )
 endfunction()
 
+add_t8pie_cpp_test( NAME t8pie_gtest_compute_pi  SOURCES t8pie_gtest_compute_pi.cxx )
 add_t8pie_cpp_test( NAME t8pie_gtest_vtk_linkage SOURCES t8pie_gtest_vtk_linkage.cxx )

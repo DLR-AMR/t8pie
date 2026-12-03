@@ -83,9 +83,11 @@ if( T8CODE_ENABLE_VTK )
   add_compile_definitions( T8PIE_ENABLE_VTK=1 T8PIE_VTK_VERSION_USED="${T8PIE_VTK_VERSION_USED}" )
 endif()
 
+add_subdirectory( src )
+
 # The pi approximation example (from t8code PR #1800).
-add_executable( t8pie_compute_pi t8pie_compute_pi.cxx )
-target_link_libraries( t8pie_compute_pi PRIVATE T8CODE::T8 )
+add_executable( t8pie_compute_pi t8pie_main.cxx )
+target_link_libraries( t8pie_compute_pi PRIVATE t8pie T8CODE::T8 )
 install( TARGETS t8pie_compute_pi RUNTIME )
 
 if( BUILD_TESTING AND T8PIE_BUILD_TESTS )

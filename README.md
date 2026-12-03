@@ -6,7 +6,7 @@ The unit circle is embedded in a square mesh of triangles. Elements close to the
 boundary are refined recursively up to a maximum level. π is then approximated as the total
 area of all elements whose centroid lies inside the circle.
 
-The example `t8pie_compute_pi.cxx` is taken from the t8code pull request
+The π code (`src/t8pie_compute_pi.cxx`, `t8pie_main.cxx`) is taken from the t8code pull request
 [DLR-AMR/t8code#1800](https://github.com/DLR-AMR/t8code/pull/1800) and adapted to t8code v4.
 
 ## Build
@@ -50,7 +50,8 @@ for viewing in ParaView. `--help` lists all options.
 | Path | Content |
 | --- | --- |
 | `CMakeLists.txt` | Top-level CMake file, fetches t8code. |
-| `t8pie_compute_pi.cxx` | The `t8pie_compute_pi` executable. |
+| `src/` | The `t8pie` library with the π approximation (`t8pie_compute_pi.hxx/.cxx`). |
+| `t8pie_main.cxx` | The `t8pie_compute_pi` executable. |
 | `test/` | GoogleTest tests, run in parallel via CTest. |
 | `AGENTS.md` | Development guide: build, test and coding guidelines. |
 

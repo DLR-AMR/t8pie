@@ -6,7 +6,7 @@ t8pie is a small standalone project that uses the adaptive mesh library
 [t8code](https://github.com/DLR-AMR/t8code) as an external library.
 It approximates π by adaptively refining a mesh of a square along the
 unit circle and summing up the area of all elements whose centroid lies inside
-the circle. `t8pie_compute_pi.cxx` is taken from the t8code draft PR
+the circle. The π code (`src/t8pie_compute_pi.cxx`, `t8pie_main.cxx`) is taken from the t8code draft PR
 [DLR-AMR/t8code#1800](https://github.com/DLR-AMR/t8code/pull/1800) by its original
 author (also the author of t8pie) and adapted to t8code v4. t8pie is part of the
 t8code family; depending on t8code (GPL) is intended.
@@ -16,7 +16,8 @@ t8code family; depending on t8code (GPL) is intended.
 | Path | Purpose |
 | --- | --- |
 | `CMakeLists.txt` | Top-level build. Pulls in t8code via `FetchContent` (or `find_package` if `T8PIE_USE_SYSTEM_T8CODE=ON`). |
-| `t8pie_compute_pi.cxx` | The `t8pie_compute_pi` executable (from t8code PR #1800): mesh setup, adaptation, area computation, VTK output. |
+| `src/` | The `t8pie` library. `t8pie_compute_pi.hxx/.cxx` (from t8code PR #1800): mesh setup, adaptation, area computation, VTK output. |
+| `t8pie_main.cxx` | The `t8pie_compute_pi` executable: command line parsing, MPI/sc/t8code setup, calls `t8_approximate_Pi_by_embedding`. |
 | `test/` | GoogleTest (googletest-mpi) tests, run with `mpirun -np 4` via CTest. |
 | `cmake/` | Helper CMake files. |
 | `build*/` | Build directories (git-ignored). `build/_deps/` holds the fetched sources of t8code, libsc, p4est and googletest-mpi. |
@@ -79,7 +80,7 @@ The rules most relevant for this project:
 ### Naming
 
 - New free functions and structs use the prefix `t8pie_` (analogous to `t8_` in t8code).
-  Code taken from t8code (such as `t8pie_compute_pi.cxx`) may keep its `t8_` names.
+  Code taken from t8code (such as `src/t8pie_compute_pi.cxx`) may keep its `t8_` names.
   Functions that belong together share a longer prefix (`t8pie_compute_pi_...`).
 - `snake_case` for functions, structs, variables and members; members have no prefix.
 - Macros: `SCREAMING_SNAKE_CASE` with prefix `T8PIE_`. Configuration macros start with `T8PIE_ENABLE_` and are tested with `#if`, never `#ifdef`.

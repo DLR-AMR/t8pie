@@ -27,6 +27,8 @@ project that uses [t8code](https://github.com/DLR-AMR/t8code) as an external lib
 - With fractional areas, only the triangles that the circle cuts are refined, level by level.
   `t8_forest_iterate_replace` carries over which triangles are cut, so this is computed only for
   new triangles. This needs about 2.4 times fewer triangles than the band refined by the midpoint method.
+- After each adaptation step the forest and the cut indicators are repartitioned
+  (`t8_forest_set_partition`, `t8_forest_partition_data`), so that all processes have the same load.
 - Fractional areas and Richardson extrapolation are on by default. `-f0` selects the original
   midpoint method, `-r0` turns off the extrapolation.
 - Results at level 12: error 7.5 · 10⁻⁶ (midpoint, 194,444 triangles),

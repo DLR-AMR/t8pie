@@ -30,6 +30,8 @@ elements in parallel, reduce the result with MPI, and write VTK output.
    refined; the triangles completely inside or outside of the circle stay coarse. After each step
    `t8_forest_iterate_replace` carries over which triangles are cut, so this is computed only
    for the new triangles. Only a thin band of elements along the circle gets fine.
+   Since this concentrates the elements on some processes, the mesh and the cut indicators are
+   repartitioned after each step, so that every process holds the same number of triangles.
 3. **Sum up.** Each process adds up, for each triangle, the part of its area that lies inside
    the circle (*fractional area*). For the triangles that the circle cuts, the arc is replaced by
    the chord between the two points where the circle crosses the triangle's edges.
@@ -102,20 +104,32 @@ Richardson	1
 [t8] Done t8_forest_adapt with 8 total elements
 [t8] Into t8_forest_iterate_replace
 [t8] Done t8_forest_iterate_replace
+[t8] Enter  forest partition.
+[t8] Done forest partition.
+[t8] Enter forest partition data.
+[t8] Done forest partition data.
 ...
 [t8] Done t8_forest_adapt with 41696 total elements
 [t8] Into t8_forest_iterate_replace
 [t8] Done t8_forest_iterate_replace
-[t8] Pi at level 11:	3.14159241019350643498
+[t8] Enter  forest partition.
+[t8] Done forest partition.
+[t8] Enter forest partition data.
+[t8] Done forest partition data.
+[t8] Pi at level 11:	3.14159241019350599089
 [t8] Error = 2.43396e-07
 [t8] Into t8_forest_adapt from 41696 total elements
 [t8] Done t8_forest_adapt with 83630 total elements
 [t8] Into t8_forest_iterate_replace
 [t8] Done t8_forest_iterate_replace
-[t8] Pi is approximately:	3.14159259337785989885
+[t8] Enter  forest partition.
+[t8] Done forest partition.
+[t8] Enter forest partition data.
+[t8] Done forest partition data.
+[t8] Pi is approximately:	3.14159259337786611610
 [t8] Error = 6.02119e-08
-[t8] Richardson extrapolation of levels 11 and 12:	3.14159265443931090545
-[t8] Error = 8.49518e-10
+[t8] Richardson extrapolation of levels 11 and 12:	3.14159265443931934314
+[t8] Error = 8.49526e-10
 ```
 
 | Option | Default | Meaning |

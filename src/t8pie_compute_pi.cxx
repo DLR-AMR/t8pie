@@ -28,6 +28,7 @@
 #include <t8_forest/t8_forest_general.h>
 #include <t8_forest/t8_forest_io.h>
 #include <t8_forest/t8_forest_iterate.h>
+#include <t8_forest/t8_forest_partition.h>
 #include <t8_cmesh/t8_cmesh.hxx>
 #include <t8_cmesh/t8_cmesh_examples.h>
 #include <sstream>
@@ -357,6 +358,48 @@ t8pie_compute_pi_replace_cut_indicator (t8_forest_t forest_old, t8_forest_t fore
   }
 }
 
+/** Repartition a forest, so that each process has about the same number of leaf elements,
+ * and send the cut indicators along with their elements.
+ * This function is collective.
+ * \param [in,out] forest               The committed forest. On output, the repartitioned forest.
+ *                                      We take ownership of the input forest.
+ * \param [in,out] circle_cuts_element  If not NULL, an array with one entry per local leaf element of \a forest,
+ *                                      1 if the circle cuts the element and 0 otherwise (see
+ *                                      \ref t8pie_compute_pi_circle_cuts_element). On output, it is freed and replaced
+ *                                      by the newly allocated array of the repartitioned forest.
+ */
+static void
+t8pie_compute_pi_partition (t8_forest_t *forest, int **circle_cuts_element)
+{
+  const t8_forest_t forest_from = *forest;
+  // Keep forest_from alive for the data partition. t8_forest_set_partition takes ownership of it.
+  t8_forest_ref (forest_from);
+  t8_forest_t forest_partition;
+  t8_forest_init (&forest_partition);
+  const int partition_for_coarsening = 0;
+  t8_forest_set_partition (forest_partition, forest_from, partition_for_coarsening);
+  t8_forest_commit (forest_partition);
+  t8_debugf ("Local number of leaf elements before/after partition: %i/%i\n",
+             t8_forest_get_local_num_leaf_elements (forest_from),
+             t8_forest_get_local_num_leaf_elements (forest_partition));
+
+  if (*circle_cuts_element != NULL) {
+    const t8_locidx_t num_elements_from = t8_forest_get_local_num_leaf_elements (forest_from);
+    const t8_locidx_t num_elements_partition = t8_forest_get_local_num_leaf_elements (forest_partition);
+    int *circle_cuts_element_partition = T8_ALLOC (int, num_elements_partition);
+    sc_array_t data_from;
+    sc_array_t data_partition;
+    sc_array_init_data (&data_from, *circle_cuts_element, sizeof (int), num_elements_from);
+    sc_array_init_data (&data_partition, circle_cuts_element_partition, sizeof (int), num_elements_partition);
+    t8_forest_partition_data (forest_from, forest_partition, &data_from, &data_partition);
+    T8_FREE (*circle_cuts_element);
+    *circle_cuts_element = circle_cuts_element_partition;
+  }
+  t8_forest_t forest_to_release = forest_from;
+  t8_forest_unref (&forest_to_release);
+  *forest = forest_partition;
+}
+
 /** Given a triangle in the forest compute its area in our reference geometry.
  * \param [in] forest    The forest.
  * \param [in] itree     The local id of the tree of \a triangle.
@@ -529,6 +572,8 @@ t8pie_approximate_pi_by_embedding (const int level, const int use_fractional_are
     }
     t8_forest_unref (&forest);
     forest = forest_new;
+    // Adapting refines only the elements along the circle, which unbalances the load. Repartition.
+    t8pie_compute_pi_partition (&forest, &circle_cuts_element);
   }
   T8_FREE (circle_cuts_element);
   t8_forest_t forest_adapt = forest;

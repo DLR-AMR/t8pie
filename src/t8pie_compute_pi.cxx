@@ -213,9 +213,9 @@ t8_approximate_Pi_by_embedding (const int level)
   }
   if (level < 15) {
     t8_forest_write_vtk_ext (forest_adapt, outfile, 1, 1, 1, 1, 0, 0, 0, 2, vtk_data);
-    T8_FREE (vtk_data[0].data);
-    T8_FREE (vtk_data[1].data);
   }
+  T8_FREE (vtk_data[0].data);
+  T8_FREE (vtk_data[1].data);
   t8_forest_unref (&forest_adapt);
   return Pi_approx;
 }
